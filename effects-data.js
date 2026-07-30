@@ -37,11 +37,11 @@ const REVERB_PARAM_FAMILIES = {
   basic: [
     { num: 1, label: "Reverb Time", encoding: "lookup", table: "reverbTime" },
     { num: 2, label: "Diffusion", encoding: "raw", min: 0, max: 10 },
-    { num: 3, label: "Initial Delay", encoding: "lookup", table: "delayTime" },
-    { num: 4, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq" },
-    { num: 5, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq" },
+    { num: 3, label: "Initial Delay", encoding: "lookup", table: "delayTime", min: 0, max: 63 },
+    { num: 4, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq", min: 0, max: 52 },
+    { num: 5, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
     { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
-    { num: 11, label: "Rev Delay", encoding: "lookup", table: "delayTime" },
+    { num: 11, label: "Rev Delay", encoding: "lookup", table: "delayTime", min: 0, max: 63 },
     { num: 12, label: "Density", encoding: "raw", min: 0, max: 3 },
     { num: 13, label: "Er/Rev Balance", encoding: "raw", min: 1, max: 127 },
     { num: 15, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
@@ -50,15 +50,15 @@ const REVERB_PARAM_FAMILIES = {
   room: [
     { num: 1, label: "Reverb Time", encoding: "lookup", table: "reverbTime" },
     { num: 2, label: "Diffusion", encoding: "raw", min: 0, max: 10 },
-    { num: 3, label: "Initial Delay", encoding: "lookup", table: "delayTime" },
-    { num: 4, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq" },
-    { num: 5, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq" },
+    { num: 3, label: "Initial Delay", encoding: "lookup", table: "delayTime", min: 0, max: 63 },
+    { num: 4, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq", min: 0, max: 52 },
+    { num: 5, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
     { num: 6, label: "Width", encoding: "lookup", table: "reverbDim" },
     { num: 7, label: "Height", encoding: "lookup", table: "reverbDim" },
     { num: 8, label: "Depth", encoding: "lookup", table: "reverbDim" },
     { num: 9, label: "Wall Vary", encoding: "raw", min: 0, max: 30 },
     { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
-    { num: 11, label: "Rev Delay", encoding: "lookup", table: "delayTime" },
+    { num: 11, label: "Rev Delay", encoding: "lookup", table: "delayTime", min: 0, max: 63 },
     { num: 12, label: "Density", encoding: "raw", min: 0, max: 3 },
     { num: 13, label: "Er/Rev Balance", encoding: "raw", min: 1, max: 127 },
     { num: 15, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
@@ -72,4 +72,56 @@ const REVERB_TYPE_FAMILY = {
   "Stage 1": "basic", "Stage 2": "basic",
   "Plate": "basic",
   "White Room": "room", "Tunnel": "room", "Basement": "room",
+};
+
+// "bipolar" params below use the app's centered-at-64 convention, scaled by
+// `scale` (e.g. EQ Gain: byte 52-76, center 64 = 0dB, +-12dB range = scale 1;
+// Flanger's LFO Phase Difference: byte 4-124, center 64 = 0deg, 3deg/step =
+// scale 3) and labelled with `unit`. "enum" params render as a <select> from
+// `options` ([{ label }]), value = option index.
+const CHORUS_PARAM_FAMILIES = {
+  // CHORUS 1-4, CELESTE 1-4
+  chorus: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq" },
+    { num: 2, label: "LFO PM Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 4, label: "Delay Offset", encoding: "lookup", table: "modDelay" },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 15, label: "Input Mode", encoding: "enum", options: [{ label: "Mono" }, { label: "Stereo" }] },
+  ],
+  // FLANGER 1, 2 (Flanger 3, the stereo variant, is Variation-only)
+  flanger: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq" },
+    { num: 2, label: "LFO Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 4, label: "Delay Offset", encoding: "lookup", table: "modDelay", min: 0, max: 63 },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 14, label: "LFO Phase Difference", encoding: "bipolar", min: 4, max: 124, scale: 3, unit: "deg" },
+  ],
+  symphonic: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq" },
+    { num: 2, label: "LFO Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "Delay Offset", encoding: "raw", min: 0, max: 127 },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+  ],
+};
+
+// Maps each CHORUS_TYPES entry name (app.js) to its CHORUS_PARAM_FAMILIES key.
+const CHORUS_TYPE_FAMILY = {
+  "Chorus 1": "chorus", "Chorus 2": "chorus", "Chorus 3": "chorus", "Chorus 4": "chorus",
+  "Celeste 1": "chorus", "Celeste 2": "chorus", "Celeste 3": "chorus", "Celeste 4": "chorus",
+  "Flanger 1": "flanger", "Flanger 2": "flanger",
+  "Symphonic": "symphonic",
 };

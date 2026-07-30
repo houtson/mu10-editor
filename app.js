@@ -199,6 +199,7 @@ const state = {
   activePart: 0,
   // Sparse: only touched reverb parameters get an entry — see renderReverbParams().
   reverbParams: {},
+  chorusParams: {},
   variation: {
     typeIndex: VARIATION_DEFAULT_INDEX, // default: Delay L, C, R
     connection: 1,                      // 0 = insertion, 1 = system
@@ -421,55 +422,97 @@ function sendReverbParam(n, value) {
   xgSysEx([0x02, 0x01, reverbParamAddr(n)], [value & 0x7f]);
 }
 
+// Chorus parameters (Table 1-3): PARAMETER 1-10 sit at 02 01 22-2B, and
+// PARAMETER 11-16 continue at 02 01 30-35.
+function chorusParamAddr(n) {
+  return n <= 10 ? 0x21 + n : 0x30 + (n - 11);
+}
+function sendChorusParam(n, value) {
+  xgSysEx([0x02, 0x01, chorusParamAddr(n)], [value & 0x7f]);
+}
+
 function effectParamRange(param) {
-  return param.encoding === "lookup" ? [0, EFFECT_LOOKUP_TABLES[param.table].length - 1] : [param.min, param.max];
+  if (param.min !== undefined && param.max !== undefined) return [param.min, param.max];
+  if (param.encoding === "lookup") return [0, EFFECT_LOOKUP_TABLES[param.table].length - 1];
+  if (param.encoding === "enum") return [0, param.options.length - 1];
+  return [param.min, param.max];
+}
+function effectBipolarLabel(param, value) {
+  const scaled = (value - 64) * (param.scale || 1);
+  const rounded = Math.round(scaled * 100) / 100;
+  return `${rounded > 0 ? "+" : ""}${rounded}${param.unit || ""}`;
 }
 function effectParamLabel(param, value) {
   if (param.encoding === "lookup") return EFFECT_LOOKUP_TABLES[param.table][value][1];
-  if (param.encoding === "bipolar") return bipolarLabel(value);
-  return String(value);
+  if (param.encoding === "bipolar") return effectBipolarLabel(param, value);
+  if (param.encoding === "enum") return param.options[value].label;
+  return `${value}${param.unit || ""}`;
 }
 function effectParamDefaultValue(param) {
   const [min, max] = effectParamRange(param);
   return Math.round((min + max) / 2);
 }
 
-// Reverb parameter values are sparse (state.reverbParams) — only touched
-// params are stored/sent, since the manual documents no fixed default byte
-// (it "depends on reverb type," baked into the module's own preset). A type
-// change clears them: their meaning is tied to the family, not the byte.
-function renderReverbParams() {
-  const typeSelect = document.getElementById("reverbType");
-  const [typeName] = REVERB_TYPES[Number(typeSelect.value)];
-  const familyKey = REVERB_TYPE_FAMILY[typeName];
-  const wrap = document.getElementById("reverbParamsWrap");
-  const container = document.getElementById("reverbParams");
+function buildEffectParamField(param, store, onChange) {
+  const isEnum = param.encoding === "enum";
+  const [min, max] = effectParamRange(param);
+  const field = document.createElement("label");
+  field.className = "slider-field effect-param-field";
+  field.innerHTML = `${param.label}${param.ac1 ? ' <span class="hint">(AC1)</span>' : ""}
+    ${isEnum ? "<select></select>" : `<input type="range" min="${min}" max="${max}">`}
+    <span class="value effect-param-val"></span>`;
+  const input = field.querySelector(isEnum ? "select" : "input");
+  const label = field.querySelector(".effect-param-val");
+  if (isEnum) {
+    param.options.forEach((opt, i) => {
+      const o = document.createElement("option");
+      o.value = i;
+      o.textContent = opt.label;
+      input.appendChild(o);
+    });
+  }
+  const initial = store[param.num] !== undefined ? store[param.num] : effectParamDefaultValue(param);
+  input.value = initial;
+  label.textContent = effectParamLabel(param, initial);
+  input.addEventListener(isEnum ? "change" : "input", () => {
+    const v = Number(input.value);
+    store[param.num] = v;
+    label.textContent = effectParamLabel(param, v);
+    onChange(v);
+  });
+  return field;
+}
+
+// Effect parameter values are sparse (state.reverbParams / state.chorusParams)
+// — only touched params are stored/sent, since the manual documents no fixed
+// default byte (it "depends on the type," baked into the module's own
+// preset). A type change clears them: their meaning is tied to the family,
+// not the byte.
+function renderEffectParams(typeSelectId, types, typeFamilyMap, paramFamilies, wrapId, containerId, store, sendFn) {
+  const typeSelect = document.getElementById(typeSelectId);
+  const [typeName] = types[Number(typeSelect.value)];
+  const familyKey = typeFamilyMap[typeName];
+  const wrap = document.getElementById(wrapId);
+  const container = document.getElementById(containerId);
   container.innerHTML = "";
   if (!familyKey) {
     wrap.style.display = "none";
     return;
   }
   wrap.style.display = "";
-  REVERB_PARAM_FAMILIES[familyKey].forEach((param) => {
-    const [min, max] = effectParamRange(param);
-    const field = document.createElement("label");
-    field.className = "slider-field effect-param-field";
-    field.innerHTML = `${param.label}${param.ac1 ? ' <span class="hint">(AC1)</span>' : ""}
-      <input type="range" min="${min}" max="${max}">
-      <span class="value effect-param-val"></span>`;
-    const slider = field.querySelector("input");
-    const label = field.querySelector(".effect-param-val");
-    const initial = state.reverbParams[param.num] !== undefined ? state.reverbParams[param.num] : effectParamDefaultValue(param);
-    slider.value = initial;
-    label.textContent = effectParamLabel(param, initial);
-    slider.addEventListener("input", () => {
-      const v = Number(slider.value);
-      state.reverbParams[param.num] = v;
-      label.textContent = effectParamLabel(param, v);
-      sendReverbParam(param.num, v);
-    });
-    container.appendChild(field);
+  paramFamilies[familyKey].forEach((param) => {
+    container.appendChild(buildEffectParamField(param, store, (v) => sendFn(param.num, v)));
   });
+}
+
+function renderReverbParams() {
+  renderEffectParams("reverbType", REVERB_TYPES, REVERB_TYPE_FAMILY, REVERB_PARAM_FAMILIES,
+    "reverbParamsWrap", "reverbParams", state.reverbParams, sendReverbParam);
+}
+
+function renderChorusParams() {
+  renderEffectParams("chorusType", CHORUS_TYPES, CHORUS_TYPE_FAMILY, CHORUS_PARAM_FAMILIES,
+    "chorusParamsWrap", "chorusParams", state.chorusParams, sendChorusParam);
 }
 
 function initGlobalPanel() {
@@ -488,7 +531,10 @@ function initGlobalPanel() {
   chorusSelect.addEventListener("change", () => {
     const [, msb, lsb] = CHORUS_TYPES[chorusSelect.value];
     sendChorusType(msb, lsb);
+    state.chorusParams = {};
+    renderChorusParams();
   });
+  renderChorusParams();
 
   document.getElementById("btnXgOn").addEventListener("click", sendXgSystemOn);
   document.getElementById("btnGmOn").addEventListener("click", sendGmSystemOn);
@@ -1416,6 +1462,7 @@ function captureSnapshot(name) {
     parts: JSON.parse(JSON.stringify(state.parts)),
     variation: JSON.parse(JSON.stringify(state.variation)),
     reverbParams: JSON.parse(JSON.stringify(state.reverbParams)),
+    chorusParams: JSON.parse(JSON.stringify(state.chorusParams)),
     reverbIndex: Number(document.getElementById("reverbType").value),
     chorusIndex: Number(document.getElementById("chorusType").value),
     masterVolume: Number(document.getElementById("masterVolume").value),
@@ -1451,8 +1498,10 @@ function applySnapshotToUi(snap) {
   const reverbSelect = document.getElementById("reverbType");
   reverbSelect.value = snap.reverbIndex;
   renderReverbParams();
+  state.chorusParams = JSON.parse(JSON.stringify(snap.chorusParams || {}));
   const chorusSelect = document.getElementById("chorusType");
   chorusSelect.value = snap.chorusIndex;
+  renderChorusParams();
   const masterVolume = document.getElementById("masterVolume");
   masterVolume.value = snap.masterVolume;
   document.getElementById("masterVolumeVal").textContent = snap.masterVolume;
@@ -1471,6 +1520,10 @@ async function sendSnapshotToHardware(snap) {
   const [, cMsb, cLsb] = CHORUS_TYPES[snap.chorusIndex];
   sendChorusType(cMsb, cLsb);
   await delay(15);
+  for (const [num, value] of Object.entries(snap.chorusParams || {})) {
+    sendChorusParam(Number(num), value);
+    await delay(10);
+  }
   await sendVariationFullState();
   await delay(15);
 

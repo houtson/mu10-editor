@@ -29,11 +29,12 @@ require SysEx.
 
 - **Module**: XG System On, GM System On, panic (all notes/sound off on every
   channel), master volume, global reverb/chorus type (XG effect SysEx).
-  Selecting a Reverb type reveals its **real parameters** — Reverb Time, HPF/
-  LPF Cutoff, Room Width/Height/Depth, Feedback Level, etc. — converted from
-  raw bytes to real units (seconds, Hz, meters) via the manual's Effect Data
-  Assign lookup tables, instead of unlabeled "Parameter 1..16" sliders. Chorus
-  and Variation get the same treatment in a follow-up.
+  Selecting a Reverb or Chorus type reveals its **real parameters** — Reverb
+  Time, HPF/LPF Cutoff, Room Width/Height/Depth, LFO Frequency/Depth, EQ Gain
+  (in dB), Feedback Level, Input Mode (mono/stereo), Flanger's LFO Phase
+  Difference (in degrees), etc. — converted from raw bytes to real units via
+  the manual's Effect Data Assign lookup tables, instead of unlabeled
+  "Parameter 1..16" sliders. Variation gets the same treatment in a follow-up.
 - **Variation effect**: the third XG effect block, with the full named type list
   (reverbs, delays, chorus/celeste/flanger variants, rotary speaker, distortion,
   amp sim, EQ, auto-wah, pitch change, etc. — default is Delay L, C, R). Route it
@@ -160,10 +161,14 @@ times, EQ frequency, room dimensions) were extracted the same coordinate-based
 way as the voice list and verified against their documented ranges (e.g. Reverb
 Time's table has exactly 70 entries, 0–69, matching the manual's own stated
 range for that parameter) — every table's data byte range is contiguous with
-no gaps. The Reverb effect's two parameter families (Hall/Room/Stage/Plate,
-and White Room/Tunnel/Basement) are wired up now; Chorus and Variation use the
-same tables but aren't wired to their own families yet. Parameters the manual
-marks "controllable by AC1" show an (AC1) badge only — effects are global/
-system-wide while the Modulation Matrix's AC1/AC2 are per-part, and it isn't
-confirmed yet whether they're the same controller, so nothing is wired to
-that badge.
+no gaps. Reverb (Hall/Room/Stage/Plate; White Room/Tunnel/Basement) and Chorus
+(Chorus/Celeste; Flanger; Symphonic) each have their parameter families wired
+up now; Variation uses the same lookup tables but isn't wired to its own
+families yet. Some Chorus/Flanger parameters restrict a shared lookup table to
+a documented sub-range rather than its full extent (e.g. HPF/LPF Cutoff and
+Flanger's Delay Offset), and EQ Gain / Flanger's LFO Phase Difference reuse
+the app's bipolar (centered-at-64) convention scaled into dB/degrees rather
+than a plain offset. Parameters the manual marks "controllable by AC1" show
+an (AC1) badge only — effects are global/system-wide while the Modulation
+Matrix's AC1/AC2 are per-part, and it isn't confirmed yet whether they're the
+same controller, so nothing is wired to that badge.
