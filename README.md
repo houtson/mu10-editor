@@ -29,6 +29,11 @@ require SysEx.
 
 - **Module**: XG System On, GM System On, panic (all notes/sound off on every
   channel), master volume, global reverb/chorus type (XG effect SysEx).
+  Selecting a Reverb type reveals its **real parameters** — Reverb Time, HPF/
+  LPF Cutoff, Room Width/Height/Depth, Feedback Level, etc. — converted from
+  raw bytes to real units (seconds, Hz, meters) via the manual's Effect Data
+  Assign lookup tables, instead of unlabeled "Parameter 1..16" sliders. Chorus
+  and Variation get the same treatment in a follow-up.
 - **Variation effect**: the third XG effect block, with the full named type list
   (reverbs, delays, chorus/celeste/flanger variants, rotary speaker, distortion,
   amp sim, EQ, auto-wah, pitch change, etc. — default is Delay L, C, R). Route it
@@ -147,3 +152,18 @@ things worth knowing:
   specific assignments were inferred from left-to-right column position and
   should be spot-checked against the manual if a pad in that range doesn't
   match what you hear.
+
+### Effect parameter data (`effects-data.js`)
+
+The 8 Effect Data Assign lookup tables (page 54 — LFO frequency, delay/reverb
+times, EQ frequency, room dimensions) were extracted the same coordinate-based
+way as the voice list and verified against their documented ranges (e.g. Reverb
+Time's table has exactly 70 entries, 0–69, matching the manual's own stated
+range for that parameter) — every table's data byte range is contiguous with
+no gaps. The Reverb effect's two parameter families (Hall/Room/Stage/Plate,
+and White Room/Tunnel/Basement) are wired up now; Chorus and Variation use the
+same tables but aren't wired to their own families yet. Parameters the manual
+marks "controllable by AC1" show an (AC1) badge only — effects are global/
+system-wide while the Modulation Matrix's AC1/AC2 are per-part, and it isn't
+confirmed yet whether they're the same controller, so nothing is wired to
+that badge.

@@ -43,6 +43,14 @@
         <select id="chorusType"></select>
       </label>
     </div>
+    <div id="reverbParamsWrap">
+      <p class="hint">
+        Reverb's real parameters for the selected type, converted from raw bytes
+        to real units via the manual's Effect Data Assign lookup tables. Chorus
+        and Variation parameter editing are coming in a follow-up.
+      </p>
+      <div class="row wrap" id="reverbParams"></div>
+    </div>
   </section>
 
   <section class="panel" id="variationPanel">
@@ -223,6 +231,7 @@
 </main>
 
 <script src="voices.js"></script>
+<script src="effects-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
