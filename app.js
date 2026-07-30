@@ -1544,6 +1544,11 @@ function applySnapshotToUi(snap) {
 }
 
 async function sendSnapshotToHardware(snap) {
+  // XG System On first, so a snapshot loads correctly even if the module
+  // booted into GM/TG300B mode or wasn't reset since power-on. The manual
+  // documents ~50ms to execute this message before sending anything else.
+  sendXgSystemOn();
+  await delay(50);
   sendMasterVolume(snap.masterVolume);
   await delay(15);
   const [, rMsb, rLsb] = REVERB_TYPES[snap.reverbIndex];
