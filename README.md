@@ -1,0 +1,114 @@
+# MU10 Web MIDI Controller
+
+A browser-based control surface for the **Yamaha MU10** XG tone generator. The MU10
+has no display or front-panel editing, so everything — voice selection, mixer
+levels, effects, and a virtual keyboard — is driven entirely over MIDI from this
+page using the [Web MIDI API](https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API).
+
+No build step, no dependencies: `index.html` + `style.css` + `app.js`.
+
+## Requirements
+
+- A Chromium-based browser (Chrome, Edge, Opera, Brave). Firefox and Safari do not
+  support the Web MIDI API.
+- Served over `http://` or `https://` (or `http://localhost`) — Web MIDI is blocked
+  on `file://` pages. From this folder:
+  ```bash
+  python3 -m http.server 8000
+  # then open http://localhost:8000
+  ```
+- The MU10 connected via MIDI. The MU10's rear panel has both a 5-pin MIDI IN/OUT
+  pair and a "host computer" serial port; on a modern machine you'll typically go
+  through a class-compliant USB-MIDI interface into the MU10's MIDI IN.
+
+When you click **Connect MIDI**, the browser will prompt for MIDI (including
+SysEx) permission — allow it, since XG System On and the effect/drum controls
+require SysEx.
+
+## Features
+
+- **Module**: XG System On, GM System On, panic (all notes/sound off on every
+  channel), master volume, global reverb/chorus type (XG effect SysEx).
+- **Variation effect**: the third XG effect block, with the full named type list
+  (reverbs, delays, chorus/celeste/flanger variants, rotary speaker, distortion,
+  amp sim, EQ, auto-wah, pitch change, etc. — default is Delay L, C, R). Route it
+  as an **Insertion** effect on one specific part, or as a **System** send like
+  reverb/chorus, with its own return level, pan, and send-to-reverb/send-to-chorus.
+- **16-part mixer**: one card per MIDI channel with Bank Select MSB/LSB, program
+  (shows GM instrument names at Bank 0/0, drum kit names at Bank 127, or a raw
+  program number otherwise), volume, pan, reverb/chorus/variation send, per-part
+  drum-mode toggle, and mute.
+- **Per-part sound editor** (the "E" button on each part card): filter cutoff/
+  resonance, EG attack/decay/release, vibrato depth (the LFO's always-on,
+  pitch-only baseline), note shift, detune, note-range (keyboard split) and
+  velocity-range (velocity layering), velocity sensitivity depth/offset,
+  mono/poly + key-assign mode, and portamento switch/time — all sent as XG
+  parameter-change SysEx (Table 1-4, base `08 nn`).
+- **Modulation matrix**: a 6×6 grid, per part — six sources (Mod Wheel, Pitch
+  Bend, Channel Pressure, Poly Pressure, and two freely-assignable controllers
+  AC1/AC2) each driving the same six targets (Pitch, Filter, Amplitude, and how
+  much each of those three responds to the part's LFO). Cells tint blue/red by
+  direction and magnitude so active routings are visible at a glance; double-click
+  a cell to reset it, or use Clear Row / Clear All. AC1/AC2 also get a controller-
+  number field (with common CC's suggested) so you can decide what drives them —
+  breath controller, foot pedal, an aftertouch-like general-purpose slider, etc.
+  **LFO Rate/Delay** live here too (shared by every source/target in the grid,
+  unlike Vibrato Depth which is pitch-only). Each row also has a **Live Test**
+  fader that sends that row's real controller message (CC1 for Mod Wheel, actual
+  Pitch Bend, Channel Aftertouch, or the assigned CC for AC1/AC2) so you can hear
+  a routing without external MIDI hardware — Poly Pressure has none, since it's
+  inherently per-note. Jump here directly from a part's sound editor via its
+  "Mod Matrix →" link.
+- **Virtual keyboard**: two-octave on-screen keyboard playable with mouse/touch or
+  the computer keyboard, targeting whichever part you select, with a velocity
+  slider and a sustain toggle (sends the standard hold-pedal CC).
+- **Snapshots**: save the entire current state (all 16 parts including their
+  sound-editor parameters, the variation effect, reverb/chorus type, master
+  volume) under a name, reload it later — reloading re-transmits everything to
+  the MU10, not just the UI — plus export/import as `.json` files for backup or
+  sharing.
+- **MIDI log**: every outgoing message (and incoming messages from an optional
+  input port) shown as hex. If you pick a MIDI input, it's echoed through to the
+  MU10 on the currently selected keyboard part's channel — handy for playing the
+  module live from a MIDI keyboard plugged into your computer.
+
+## XG bank map
+
+The MU10 (like the rest of the XG line) organizes its 676 voices and 21 drum kits
+like this:
+
+| Bank MSB | Meaning |
+|---|---|
+| 0 | Melody voices — LSB 0 is the GM-compatible "Capital tone" set, LSB 1–127 are XG variation/sub-capital banks |
+| 64 | SFX voices |
+| 126 | SFX kits (drum-mapped sound effects) |
+| 127 | Drum kits (Standard, Room, Rock, Electronic, Analog, Jazz, Brush, Orchestra, SFX, …) |
+
+This UI ships with the full 128-voice GM list (Bank 0/0) and the standard XG
+drum kit list (Bank 127) built in. Everything else is reachable by typing the
+Bank MSB/LSB directly into a part's card — check the MU10 owner's manual's
+voice list for the exact variation/SFX bank numbers if you want to reach those
+by name rather than by number.
+
+## Notes on accuracy
+
+The SysEx messages here (XG System On, master volume, reverb/chorus/variation
+type, part drum-mode, the per-part sound editor, the modulation matrix, and the
+variation effect routing) were checked against the Yamaha MU10 owner's manual's
+MIDI Data Format chapter (MIDI Data Tables 1-1 through 1-6 and 2-1/2-2) and its
+Variation Effect Type List. Two things worth knowing:
+
+- **Detune** (per-part sound editor) is sent as two SysEx bytes, each carrying
+  only the low nibble of half of an 8-bit value (`hi = value>>4`, `lo = value
+  & 0xF`) — inferred from the manual's documented default of `08 00` for the
+  neutral value `0x80`, since the table's own prose description of the bit
+  layout didn't extract cleanly from the PDF.
+- **Pitch Bend's LFO-depth columns** are treated as bipolar (±, default center
+  0x40) rather than the plain 0-127 depth the other five modulation sources
+  use, because the manual's default value for those three bytes is 0x40 (not
+  0x00 like every other source) — the prose description of the units also
+  didn't extract cleanly, but the default byte itself is unambiguous.
+
+The per-type effect *parameters* (the 16 generic PARAMETER slots in Table 1-3,
+whose meaning depends on the selected type) aren't exposed yet — only type,
+routing, return, pan, and reverb/chorus sends.

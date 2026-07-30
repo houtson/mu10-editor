@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MU10 Web MIDI Controller</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Yamaha MU10<span> · Web MIDI Controller</span></h1>
+  </div>
+  <div class="connection" id="connectionPanel">
+    <button id="btnConnect" class="btn btn-primary">Connect MIDI</button>
+    <label>Output
+      <select id="midiOutput" disabled><option>—</option></select>
+    </label>
+    <label>Input <span class="hint">(optional thru)</span>
+      <select id="midiInput" disabled><option>None</option></select>
+    </label>
+    <span id="statusDot" class="status-dot" title="Not connected"></span>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="globalPanel">
+    <h2>Module</h2>
+    <div class="row wrap">
+      <button id="btnXgOn" class="btn">XG System On</button>
+      <button id="btnGmOn" class="btn">GM System On</button>
+      <button id="btnPanic" class="btn btn-danger">Panic / All Notes Off</button>
+      <label class="slider-field">Master Volume
+        <input type="range" id="masterVolume" min="0" max="127" value="127">
+        <span class="value" id="masterVolumeVal">127</span>
+      </label>
+    </div>
+    <div class="row wrap">
+      <label>Reverb Type
+        <select id="reverbType"></select>
+      </label>
+      <label>Chorus Type
+        <select id="chorusType"></select>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel" id="variationPanel">
+    <h2>Variation Effect</h2>
+    <div class="row wrap">
+      <label>Type
+        <select id="varType"></select>
+      </label>
+    </div>
+    <div class="row wrap">
+      <label class="checkbox-field"><input type="radio" name="varConn" id="varConnInsertion" value="0"> Insertion</label>
+      <label class="checkbox-field"><input type="radio" name="varConn" id="varConnSystem" value="1" checked> System</label>
+      <label>Insertion Target
+        <select id="varPart" disabled></select>
+      </label>
+    </div>
+    <div class="row wrap">
+      <label class="slider-field">Return
+        <input type="range" id="varReturn" min="0" max="127" value="40"><span class="value" id="varReturnVal">40</span>
+      </label>
+      <label class="slider-field">Pan
+        <input type="range" id="varPan" min="0" max="127" value="64"><span class="value" id="varPanVal">C</span>
+      </label>
+      <label class="slider-field">&#8594; Reverb
+        <input type="range" id="varToReverb" min="0" max="127" value="0"><span class="value" id="varToReverbVal">0</span>
+      </label>
+      <label class="slider-field">&#8594; Chorus
+        <input type="range" id="varToChorus" min="0" max="127" value="0"><span class="value" id="varToChorusVal">0</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="panel" id="mixerPanel">
+    <h2>16-Part Mixer</h2>
+    <p class="hint">
+      Bank MSB 0 = Melody (GM Capital tone at LSB 0, XG variations at LSB 1–127) ·
+      Bank MSB 64 = SFX voice · Bank MSB 126 = SFX kit · Bank MSB 127 = Drum kit
+    </p>
+    <div class="mixer-grid" id="mixerGrid"></div>
+  </section>
+
+  <section class="panel" id="modMatrixPanel">
+    <h2>Modulation Matrix</h2>
+    <p class="hint">
+      Each source (rows) always drives all six targets (columns) — a cell at its
+      default means "no effect," not "no connection." Cell tint shows magnitude:
+      <span class="legend-swatch legend-pos"></span>above center /
+      <span class="legend-swatch legend-neg"></span>below center. Double-click a
+      cell to reset it. The "Live Test" column sends that row's real controller
+      message live, so you can hear a routing without external MIDI hardware
+      (Poly Pressure is per-note, so it has no tester).
+    </p>
+    <div class="row wrap">
+      <label>Part
+        <select id="modPart"></select>
+      </label>
+      <button id="btnModClearAll" class="btn btn-danger btn-small">Clear All</button>
+    </div>
+    <div class="row wrap">
+      <label class="slider-field">LFO Rate
+        <input type="range" id="lfoRate" min="0" max="127" value="64"><span class="value" id="lfoRateVal">+0</span>
+      </label>
+      <label class="slider-field">LFO Delay
+        <input type="range" id="lfoDelay" min="0" max="127" value="64"><span class="value" id="lfoDelayVal">+0</span>
+      </label>
+      <span class="hint">Shared by every source/target in the grid below — Vibrato Depth (the pitch-only baseline) stays in each part's Sound Editor.</span>
+    </div>
+    <div class="mod-matrix-wrap" id="modMatrixWrap"></div>
+  </section>
+
+  <datalist id="ccSuggestions">
+    <option value="1" label="Mod Wheel"></option>
+    <option value="2" label="Breath"></option>
+    <option value="4" label="Foot Controller"></option>
+    <option value="5" label="Portamento Time"></option>
+    <option value="7" label="Volume"></option>
+    <option value="8" label="Balance"></option>
+    <option value="10" label="Pan"></option>
+    <option value="11" label="Expression"></option>
+    <option value="12" label="Effect Control 1"></option>
+    <option value="13" label="Effect Control 2"></option>
+    <option value="16" label="General Purpose 1"></option>
+    <option value="17" label="General Purpose 2"></option>
+    <option value="18" label="General Purpose 3"></option>
+    <option value="19" label="General Purpose 4"></option>
+    <option value="64" label="Sustain Pedal"></option>
+    <option value="65" label="Portamento"></option>
+    <option value="66" label="Sostenuto"></option>
+    <option value="67" label="Soft Pedal"></option>
+    <option value="71" label="Harmonic Content"></option>
+    <option value="72" label="Release Time"></option>
+    <option value="73" label="Attack Time"></option>
+    <option value="74" label="Brightness"></option>
+  </datalist>
+
+  <section class="panel" id="keyboardPanel">
+    <h2>Virtual Keyboard</h2>
+    <div class="row wrap">
+      <label>Target Part
+        <select id="kbPart"></select>
+      </label>
+      <label class="slider-field">Velocity
+        <input type="range" id="kbVelocity" min="1" max="127" value="100">
+        <span class="value" id="kbVelocityVal">100</span>
+      </label>
+      <label class="checkbox-field">
+        <input type="checkbox" id="kbSustain"> Sustain
+      </label>
+      <span class="hint">Computer keys: Z S X D C V G B H N J M (lower octave), Q 2 W 3 E R 5 T 6 Y 7 U (upper octave)</span>
+    </div>
+    <div class="keyboard" id="keyboard"></div>
+  </section>
+
+  <section class="panel" id="snapshotPanel">
+    <h2>Snapshots</h2>
+    <p class="hint">Captures every mixer, sound-editor, and effects setting and re-sends it all to the MU10 on load.</p>
+    <div class="row wrap">
+      <input type="text" id="snapshotName" placeholder="Snapshot name">
+      <button id="btnSnapshotSave" class="btn btn-primary">Save</button>
+    </div>
+    <div class="row wrap">
+      <select id="snapshotSelect"><option value="">&mdash; none saved &mdash;</option></select>
+      <button id="btnSnapshotLoad" class="btn">Load</button>
+      <button id="btnSnapshotDelete" class="btn btn-danger">Delete</button>
+      <button id="btnSnapshotExport" class="btn">Export .json</button>
+      <label class="btn" for="snapshotImportFile">Import .json</label>
+      <input type="file" id="snapshotImportFile" accept="application/json" style="display:none">
+    </div>
+    <p class="hint" id="snapshotStatus"></p>
+  </section>
+
+  <section class="panel" id="logPanel">
+    <h2>MIDI Log <button id="btnClearLog" class="btn btn-small">Clear</button></h2>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
