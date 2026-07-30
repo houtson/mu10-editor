@@ -49,6 +49,7 @@ const CHORUS_TYPES = [
 
 // Variation effect type list (Table 1-3, address 02 01 40). [name, typeMSB, typeLSB]
 const VARIATION_TYPES = [
+  ["Thru", 0x40, 0x00],
   ["No Effect", 0x00, 0x00],
   ["Hall 1", 0x01, 0x00], ["Hall 2", 0x01, 0x01],
   ["Room 1", 0x02, 0x00], ["Room 2", 0x02, 0x01], ["Room 3", 0x02, 0x02],
@@ -62,7 +63,6 @@ const VARIATION_TYPES = [
   ["Gate Reverb", 0x0a, 0x00],
   ["Reverse Gate", 0x0b, 0x00],
   ["Karaoke 1", 0x14, 0x00], ["Karaoke 2", 0x14, 0x01], ["Karaoke 3", 0x14, 0x02],
-  ["Thru", 0x40, 0x00],
   ["Chorus 1", 0x41, 0x00], ["Chorus 2", 0x41, 0x01], ["Chorus 3", 0x41, 0x02], ["Chorus 4", 0x41, 0x08],
   ["Celeste 1", 0x42, 0x00], ["Celeste 2", 0x42, 0x01], ["Celeste 3", 0x42, 0x02], ["Celeste 4", 0x42, 0x08],
   ["Flanger 1", 0x43, 0x00], ["Flanger 2", 0x43, 0x01], ["Flanger 3", 0x43, 0x08],
@@ -566,6 +566,7 @@ function initVariationPanel() {
 
   const typeSelect = document.getElementById("varType");
   populateSelect(typeSelect, VARIATION_TYPES, (_, i) => i, ([name]) => name);
+  typeSelect.value = state.variation.typeIndex;
   typeSelect.addEventListener("change", () => {
     state.variation.typeIndex = Number(typeSelect.value);
     const [, msb, lsb] = VARIATION_TYPES[state.variation.typeIndex];
