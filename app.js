@@ -535,6 +535,17 @@ function programOptionsFor(part) {
   if (part.bankMSB === 0 && part.bankLSB === 0) {
     return GM_INSTRUMENTS.map((name, i) => [i, `${i + 1}. ${name}`]);
   }
+  if (part.bankMSB === 0) {
+    // Any other Melody variation bank (LSB 1-127) — look up real names from
+    // the XG Normal Voice List rather than falling back to "Program N".
+    const bankVoices = XG_NORMAL_VOICES.filter(([, , bank]) => bank === part.bankLSB);
+    if (bankVoices.length > 0) {
+      return bankVoices.map(([, program, , name]) => [program - 1, `${program}. ${name}`]);
+    }
+  }
+  if (part.bankMSB === 64) {
+    return XG_SFX_VOICES.map(([program, name]) => [program - 1, `${program}. ${name}`]);
+  }
   if (part.bankMSB === 127 || part.bankMSB === 126) {
     return XG_DRUM_KITS.filter((k) => k.bank === part.bankMSB).map((k) => [k.program - 1, k.name]);
   }
