@@ -356,18 +356,19 @@ function sendVariationToChorus(value) {
   xgSysEx([0x02, 0x01, 0x59], [value]);
 }
 
-// Variation parameters (Table 1-3): PARAMETER 1-10 are each 2 bytes (MSB/LSB)
-// at 02 01 42, 44, 46 ... 54 — the address below is the MSB byte, with both
-// bytes sent in one message (same pattern as sendVariationType's msb/lsb
-// pair). Every family in effects-data.js only uses the plain 0-127 range, so
-// MSB is always 0 and LSB carries the value. PARAMETER 11-16 continue as
-// 1 byte each at 02 01 70-75.
+// Variation parameters (Table 1-3): PARAMETER 1-10 are each 2 bytes (MSB/LSB,
+// true 14-bit values) at 02 01 42, 44, 46 ... 54 — the address below is the
+// MSB byte, with both bytes sent in one message (same pattern as
+// sendVariationType's msb/lsb pair). Most families only use the plain 0-127
+// range (MSB naturally 0), but the delay-time families (Delay L,C,R / Delay
+// L,R / Echo / Cross Delay) need the full 14-bit range for delay times up to
+// 715.0ms. PARAMETER 11-16 continue as 1 byte each at 02 01 70-75.
 function variationParamAddr(n) {
   return n <= 10 ? 0x42 + (n - 1) * 2 : 0x70 + (n - 11);
 }
 function sendVariationParam(n, value) {
   if (n <= 10) {
-    xgSysEx([0x02, 0x01, variationParamAddr(n)], [0, value & 0x7f]);
+    xgSysEx([0x02, 0x01, variationParamAddr(n)], [(value >> 7) & 0x7f, value & 0x7f]);
   } else {
     xgSysEx([0x02, 0x01, variationParamAddr(n)], [value & 0x7f]);
   }

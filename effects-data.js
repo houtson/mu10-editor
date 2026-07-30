@@ -127,11 +127,12 @@ const CHORUS_TYPE_FAMILY = {
 };
 
 // Variation parameter families not shared with Reverb/Chorus. Unlike those
-// two, Variation's PARAMETER 1-10 are each 2 bytes (MSB/LSB) at Table 1-3 —
-// see sendVariationParam() in app.js — though every family defined here only
-// uses the 0-127 (or narrower) range, so the extra byte is just always 0.
-// The 2-byte range only matters for the true delay-time families (Delay
-// L,C,R / Delay L,R / Echo / Cross Delay), deferred to a follow-up.
+// two, Variation's PARAMETER 1-10 are each 2 bytes (MSB/LSB, true 14-bit
+// values) at Table 1-3 — see sendVariationParam() in app.js. Most families
+// below only use the 0-127 range (so the MSB byte is always 0), but the
+// delay-time families (delayLCR, delayLR, echo, crossDelay) use the full
+// 14-bit range for delay times up to 715.0ms, stored here in raw 0.1ms units
+// (scale: 0.1) same as High Damp elsewhere.
 const VARIATION_ONLY_FAMILIES = {
   // EARLY REF 1, 2
   earlyRef: [
@@ -274,6 +275,64 @@ const VARIATION_ONLY_FAMILIES = {
     { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
     { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127 },
   ],
+  // DELAY L, C, R — delay times stored in raw 0.1ms units (1-7150 = 0.1-715.0ms).
+  delayLCR: [
+    { num: 1, label: "Lch Delay", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 2, label: "Rch Delay", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 3, label: "Cch Delay", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 4, label: "Feedback Delay", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 5, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 6, label: "Cch Level", encoding: "raw", min: 0, max: 127 },
+    { num: 7, label: "High Damp", encoding: "raw", min: 1, max: 10, scale: 0.1 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 13, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 14, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 15, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 16, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+  ],
+  // DELAY L, R
+  delayLR: [
+    { num: 1, label: "Lch Delay", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 2, label: "Rch Delay", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 3, label: "Feedback Delay 1", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 4, label: "Feedback Delay 2", encoding: "raw", min: 1, max: 7150, scale: 0.1, unit: "ms" },
+    { num: 5, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 6, label: "High Damp", encoding: "raw", min: 1, max: 10, scale: 0.1 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 13, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 14, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 15, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 16, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+  ],
+  // ECHO — delay times stored in raw 0.1ms units (1-3550 = 0.1-355.0ms).
+  echo: [
+    { num: 1, label: "Lch Delay1", encoding: "raw", min: 1, max: 3550, scale: 0.1, unit: "ms" },
+    { num: 2, label: "Lch Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 3, label: "Rch Delay1", encoding: "raw", min: 1, max: 3550, scale: 0.1, unit: "ms" },
+    { num: 4, label: "Rch Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 5, label: "High Damp", encoding: "raw", min: 1, max: 10, scale: 0.1 },
+    { num: 6, label: "Lch Delay2", encoding: "raw", min: 1, max: 3550, scale: 0.1, unit: "ms" },
+    { num: 7, label: "Rch Delay2", encoding: "raw", min: 1, max: 3550, scale: 0.1, unit: "ms" },
+    { num: 8, label: "Delay2 Level", encoding: "raw", min: 0, max: 127 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 13, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 14, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 15, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 16, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+  ],
+  // CROSS DELAY
+  crossDelay: [
+    { num: 1, label: "L->R Delay", encoding: "raw", min: 1, max: 3550, scale: 0.1, unit: "ms" },
+    { num: 2, label: "R->L Delay", encoding: "raw", min: 1, max: 3550, scale: 0.1, unit: "ms" },
+    { num: 3, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 4, label: "Input Select", encoding: "enum", options: [{ label: "L" }, { label: "R" }, { label: "L&R" }] },
+    { num: 5, label: "High Damp", encoding: "raw", min: 1, max: 10, scale: 0.1 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 13, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 14, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 15, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 16, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+  ],
 };
 
 // Combines the families unique to Variation with the ones it shares with
@@ -288,13 +347,16 @@ const VARIATION_PARAM_FAMILIES = {
 };
 
 // Maps each VARIATION_TYPES entry name (app.js) to its VARIATION_PARAM_FAMILIES
-// key. Delay L,C,R / Delay L,R / Echo / Cross Delay are deferred (true 2-byte
-// delay-time values, not yet modeled); No Effect / Thru have no parameters.
+// key. No Effect / Thru have no parameters.
 const VARIATION_TYPE_FAMILY = {
   "Hall 1": "reverbBasic", "Hall 2": "reverbBasic",
   "Room 1": "reverbBasic", "Room 2": "reverbBasic", "Room 3": "reverbBasic",
   "Stage 1": "reverbBasic", "Stage 2": "reverbBasic",
   "Plate": "reverbBasic",
+  "Delay L, C, R": "delayLCR",
+  "Delay L, R": "delayLR",
+  "Echo": "echo",
+  "Cross Delay": "crossDelay",
   "Early Ref 1": "earlyRef", "Early Ref 2": "earlyRef",
   "Gate Reverb": "gateReverb", "Reverse Gate": "gateReverb",
   "Karaoke 1": "karaoke", "Karaoke 2": "karaoke", "Karaoke 3": "karaoke",

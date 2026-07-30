@@ -40,11 +40,9 @@ require SysEx.
   amp sim, EQ, auto-wah, pitch change, etc. — default is Delay L, C, R). Route it
   as an **Insertion** effect on one specific part, or as a **System** send like
   reverb/chorus, with its own return level, pan, and send-to-reverb/send-to-chorus.
-  Selecting most types reveals the same kind of **real parameters** as Reverb/
+  Selecting any type reveals the same kind of **real parameters** as Reverb/
   Chorus — Reverb Time, Room Size, LFO Frequency/Depth, Drive, Amp Type, Pitch/
-  Fine (in semitones/cents), 2- and 3-band EQ, etc. The four true delay-type
-  Variations (Delay L,C,R / Delay L,R / Echo / Cross Delay) don't have their
-  parameters exposed yet — see the accuracy notes below.
+  Fine (in semitones/cents), 2- and 3-band EQ, delay times up to 715.0ms, etc.
 - **16-part mixer**: one card per MIDI channel with Bank Select MSB/LSB, program
   (shows GM instrument names at Bank 0/0, drum kit names at Bank 126/127, or a raw
   program number otherwise), volume, pan, reverb/chorus/variation send, per-part
@@ -129,13 +127,13 @@ Variation Effect Type List. Two things worth knowing:
   0x00 like every other source) — the prose description of the units also
   didn't extract cleanly, but the default byte itself is unambiguous.
 
-Variation's PARAMETER 1-10 (Table 1-3) are each 2 bytes (MSB/LSB) rather than
-Reverb/Chorus's 1 byte, since they need to reach a 14-bit range for the true
-delay-time types. Every family currently wired up only uses the plain 0-127
-range though, so this app always sends MSB `0` and the value as the LSB — the
-four delay-type Variations (Delay L,C,R / Delay L,R / Echo / Cross Delay),
-which actually need the full 14-bit range, are deferred until that packing is
-confirmed against the manual.
+Variation's PARAMETER 1-10 (Table 1-3) are each 2 bytes (true 14-bit MSB/LSB)
+rather than Reverb/Chorus's 1 byte. Most families only need the plain 0-127
+range (so the MSB byte works out to 0), but the four delay-type Variations —
+Delay L,C,R / Delay L,R / Echo / Cross Delay — use the full 14-bit range for
+delay times up to 715.0ms, stored in raw 0.1ms units (e.g. a raw value of
+7150 displays as "715ms") the same way High Damp's raw-with-`scale` values
+display elsewhere.
 
 ### Voice/drum data (`voices.js`)
 
@@ -171,12 +169,14 @@ way as the voice list and verified against their documented ranges (e.g. Reverb
 Time's table has exactly 70 entries, 0–69, matching the manual's own stated
 range for that parameter) — every table's data byte range is contiguous with
 no gaps. Reverb (Hall/Room/Stage/Plate; White Room/Tunnel/Basement), Chorus
-(Chorus/Celeste; Flanger; Symphonic), and Variation (13 of its own families —
-Early Ref, Gate/Reverse Gate, Karaoke, Rotary Speaker, Tremolo, Auto Pan,
-Phaser, Distortion/Overdrive, Amp Simulator, Pitch Change, 3-Band EQ, 2-Band
-EQ, Auto Wah — plus its shared Hall/Room/Stage/Plate reverb family and
-Chorus/Flanger/Symphonic families) all have their parameter families wired up
-now. Some Chorus/Flanger/Variation parameters restrict a shared lookup table
+(Chorus/Celeste; Flanger; Symphonic), and Variation (17 of its own families —
+Delay L,C,R, Delay L,R, Echo, Cross Delay, Early Ref, Gate/Reverse Gate,
+Karaoke, Rotary Speaker, Tremolo, Auto Pan, Phaser, Distortion/Overdrive, Amp
+Simulator, Pitch Change, 3-Band EQ, 2-Band EQ, Auto Wah — plus its shared
+Hall/Room/Stage/Plate reverb family and Chorus/Flanger/Symphonic families)
+all have their parameter families wired up now — every Variation type has
+its real parameters exposed. Some Chorus/Flanger/Variation parameters
+restrict a shared lookup table
 to a documented sub-range rather than its full extent (e.g. HPF/LPF Cutoff and
 Flanger's Delay Offset), and EQ Gain / Flanger's & Tremolo's & Phaser 2's LFO
 Phase Difference reuse the app's bipolar (centered-at-64) convention scaled
