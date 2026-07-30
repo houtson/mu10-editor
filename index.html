@@ -84,6 +84,48 @@
     <div class="mixer-grid" id="mixerGrid"></div>
   </section>
 
+  <section class="panel" id="voiceBrowserPanel">
+    <h2>Voice Browser</h2>
+    <div class="row wrap">
+      <label>Part
+        <select id="vbPart"></select>
+      </label>
+      <label class="checkbox-field"><input type="radio" name="vbSource" id="vbSourceNormal" value="normal" checked> Normal Voices</label>
+      <label class="checkbox-field"><input type="radio" name="vbSource" id="vbSourceSfx" value="sfx"> SFX Voices</label>
+      <label class="checkbox-field"><input type="radio" name="vbSource" id="vbSourceDrum" value="drum"> Drum Kit</label>
+    </div>
+
+    <div class="row wrap" id="vbNormalControls">
+      <label>Group
+        <select id="vbGroup"></select>
+      </label>
+      <input type="text" id="vbSearch" placeholder="Search voice name…">
+    </div>
+    <div class="vb-results" id="vbNormalResults"></div>
+
+    <div class="row wrap" id="vbSfxControls" style="display:none">
+      <input type="text" id="vbSfxSearch" placeholder="Search SFX name…">
+    </div>
+    <div class="vb-results" id="vbSfxResults" style="display:none"></div>
+
+    <div id="vbDrumSection" style="display:none">
+      <div class="row wrap">
+        <label>Kit
+          <select id="vbKit"></select>
+        </label>
+      </div>
+      <p class="hint">
+        A pad with no override plays the Standard Kit's sound at that note (the
+        manual's documented default). Editing pitch/level/pan/sends writes to
+        Drum Setup 0 — this app always puts drum parts in "Drums1" mode so
+        those edits actually take effect. Notes 68–91's SFX1/SFX2 naming was
+        inferred from column position (see README);
+        double-click a slider to reset it.
+      </p>
+      <div class="vb-drum-wrap" id="vbDrumWrap"></div>
+    </div>
+  </section>
+
   <section class="panel" id="modMatrixPanel">
     <h2>Modulation Matrix</h2>
     <p class="hint">
@@ -180,6 +222,7 @@
   </section>
 </main>
 
+<script src="voices.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

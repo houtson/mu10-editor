@@ -35,9 +35,19 @@ require SysEx.
   as an **Insertion** effect on one specific part, or as a **System** send like
   reverb/chorus, with its own return level, pan, and send-to-reverb/send-to-chorus.
 - **16-part mixer**: one card per MIDI channel with Bank Select MSB/LSB, program
-  (shows GM instrument names at Bank 0/0, drum kit names at Bank 127, or a raw
+  (shows GM instrument names at Bank 0/0, drum kit names at Bank 126/127, or a raw
   program number otherwise), volume, pan, reverb/chorus/variation send, per-part
   drum-mode toggle, and mute.
+- **Voice Browser**: the full 438-entry XG Normal Voice List (every instrument
+  group/program/bank-variation transcribed from the manual, not just GM) and the
+  42-entry SFX Voice List, both searchable by name and filterable by instrument
+  group, applied to whichever part you pick. Switching to its **Drum Kit** tab
+  turns it into a per-pad drum editor: pick one of the 11 real XG kits (Standard,
+  Standard2, Room, Rock, Electro, Analog, Jazz, Brush, Classic, SFX 1, SFX 2) and
+  every pad shows its actual name (not "Note 42") with pitch/level/pan/send
+  controls and its documented choke (Alternate Assign) group — all edits go to
+  Drum Setup 0, which is why enabling drum mode on a part now sends "Drums1"
+  mode instead of the older plain "Drum" mode that ignored per-note edits.
 - **Per-part sound editor** (the "E" button on each part card): filter cutoff/
   resonance, EG attack/decay/release, vibrato depth (the LFO's always-on,
   pitch-only baseline), note shift, detune, note-range (keyboard split) and
@@ -74,21 +84,20 @@ require SysEx.
 
 ## XG bank map
 
-The MU10 (like the rest of the XG line) organizes its 676 voices and 21 drum kits
-like this:
+The MU10 (like the rest of the XG line) organizes its voices like this:
 
 | Bank MSB | Meaning |
 |---|---|
 | 0 | Melody voices — LSB 0 is the GM-compatible "Capital tone" set, LSB 1–127 are XG variation/sub-capital banks |
 | 64 | SFX voices |
-| 126 | SFX kits (drum-mapped sound effects) |
-| 127 | Drum kits (Standard, Room, Rock, Electronic, Analog, Jazz, Brush, Orchestra, SFX, …) |
+| 126 | Drum kits: SFX 1 (PC1), SFX 2 (PC2) |
+| 127 | Drum kits: Standard (PC1), Standard2 (PC2), Room (PC9), Rock (PC17), Electro (PC25), Analog (PC26), Jazz (PC33), Brush (PC41), Classic (PC49) |
 
-This UI ships with the full 128-voice GM list (Bank 0/0) and the standard XG
-drum kit list (Bank 127) built in. Everything else is reachable by typing the
-Bank MSB/LSB directly into a part's card — check the MU10 owner's manual's
-voice list for the exact variation/SFX bank numbers if you want to reach those
-by name rather than by number.
+The mixer's simple program picker shows the full 128-voice GM list at Bank 0/0
+and the drum kit list at Bank 126/127; the **Voice Browser** panel covers
+everything else in the XG Normal/SFX Voice Lists by name and search. Anything
+still not covered (TG300B mode's separate voice/drum lists) is reachable by
+typing Bank MSB/LSB directly into a part's card.
 
 ## Notes on accuracy
 
@@ -112,3 +121,29 @@ Variation Effect Type List. Two things worth knowing:
 The per-type effect *parameters* (the 16 generic PARAMETER slots in Table 1-3,
 whose meaning depends on the selected type) aren't exposed yet — only type,
 routing, return, pan, and reverb/chorus sends.
+
+### Voice/drum data (`voices.js`)
+
+The 438 XG Normal Voices and 42 SFX Voices were extracted programmatically from
+the manual's XG Normal Voice List (pages 42–43) using the PDF's per-word
+coordinate data (not just its text layout, which jumbles this table's 4-across
+column layout) and checked for internal consistency (every one of the 128
+Program Change slots has its base Bank-0 entry, no gaps). The manual's own
+headline count is 480 "Normal Voices in XG mode"; this list has 438 confirmed,
+named entries — the gap is most likely a counting-convention difference rather
+than missing rows, since the extraction passed its consistency checks, but
+that's worth knowing if you go looking for a specific voice and can't find it.
+
+The XG Drum Voice List (pages 46–47) uses **rotated, vertical column headers**
+that defeated the same coordinate-based extraction, so its 11-kit × 79-note
+table was hand-transcribed from a clean page-scoped text dump instead. Two
+things worth knowing:
+- Blank cells inherit the Standard Kit's sound at that note, per the manual's
+  own documented rule — this app renders that inheritance rather than treating
+  a blank as silent.
+- For notes 68–91, the source table's SFX 1/SFX 2 columns couldn't be
+  distinguished from surrounding columns by name alone as reliably as the rest
+  of the table (fewer named entries in that range to anchor against); those
+  specific assignments were inferred from left-to-right column position and
+  should be spot-checked against the manual if a pad in that range doesn't
+  match what you hear.

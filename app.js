@@ -81,13 +81,6 @@ const VARIATION_TYPES = [
 ];
 const VARIATION_DEFAULT_INDEX = VARIATION_TYPES.findIndex(([name]) => name === "Delay L, C, R");
 
-// Standard XG drum kits — Bank MSB 127, LSB 0, Program Change (1-based) as listed.
-const DRUM_KITS = [
-  ["Standard Kit", 1], ["Room Kit", 9], ["Rock Kit", 17], ["Electronic Kit", 25],
-  ["Analog Kit", 26], ["Jazz Kit", 33], ["Brush Kit", 41], ["Orchestra Kit", 49],
-  ["SFX Kit", 57],
-];
-
 const NUM_PARTS = 16;
 const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 
@@ -199,6 +192,9 @@ const state = {
     drum: false, muted: false, preMuteVolume: 100,
     sound: defaultSound(),
     mod: defaultMod(),
+    // Sparse: only notes the user has actually touched get an entry.
+    // { [note]: { pitch, level, pan, reverbSend, chorusSend, variationSend } }
+    drumNotes: {},
   })),
   activePart: 0,
   variation: {
@@ -288,8 +284,26 @@ function sendChorusType(msb, lsb) {
 }
 
 function sendPartMode(channel, mode) {
-  // mode: 0 = Normal, 1 = Drum 1, 2 = Drum 2
+  // mode: 0 = Normal, 1 = Drum (fixed kit, no per-note overrides), 2 = Drums1
+  // (editable via Drum Setup 0), 3 = Drums2 (Drum Setup 1).
   xgSysEx([0x08, channel, 0x07], [mode]);
+}
+
+// Table 1-6: Drum Setup (0 or 1) per-note overrides, address 3n rr xx where
+// n = setup number and rr = note number (13-91) directly. This app always
+// uses Setup 0, which is why setDrum() below puts drum parts in mode 2
+// (Drums1) rather than the plain, non-editable mode 1.
+function sendDrumNoteParam(note, addr, value) {
+  xgSysEx([0x30, note, addr], [value & 0x7f]);
+}
+
+const DRUM_NOTE_ADDR = {
+  pitch: 0x00, level: 0x02, pan: 0x04,
+  reverbSend: 0x05, chorusSend: 0x06, variationSend: 0x07,
+};
+
+function sendDrumNote(note, field, value) {
+  sendDrumNoteParam(note, DRUM_NOTE_ADDR[field], value);
 }
 
 // Table 1-4: DETUNE spans two bytes, each carrying only the low nibble of half
@@ -358,7 +372,7 @@ function applyBankAndProgram(ch) {
 function setDrum(ch, enabled) {
   const p = state.parts[ch];
   p.drum = enabled;
-  sendPartMode(ch, enabled ? 1 : 0);
+  sendPartMode(ch, enabled ? 2 : 0);
   if (enabled) {
     p.bankMSB = 127;
     p.bankLSB = 0;
@@ -521,8 +535,8 @@ function programOptionsFor(part) {
   if (part.bankMSB === 0 && part.bankLSB === 0) {
     return GM_INSTRUMENTS.map((name, i) => [i, `${i + 1}. ${name}`]);
   }
-  if (part.bankMSB === 127) {
-    return DRUM_KITS.map(([name, pc]) => [pc - 1, name]);
+  if (part.bankMSB === 127 || part.bankMSB === 126) {
+    return XG_DRUM_KITS.filter((k) => k.bank === part.bankMSB).map((k) => [k.program - 1, k.name]);
   }
   return Array.from({ length: 128 }, (_, i) => [i, `Program ${i + 1}`]);
 }
@@ -590,6 +604,7 @@ function soundEditorHTML() {
   return `
     <div class="edit-row">
       <button class="btn btn-small sound-goto-mod" type="button">Mod Matrix &#8594;</button>
+      <button class="btn btn-small sound-goto-vb" type="button">Voice Browser &#8594;</button>
     </div>
     <div class="edit-group-title">Tone</div>
     ${BIPOLAR_SOUND_PARAMS.slice(0, 6).map(([p, l]) => bipolarRowHTML(p, l)).join("")}
@@ -680,6 +695,15 @@ function wireSoundEditor(card, ch) {
     document.getElementById("modPart").value = ch;
     renderModMatrix(ch);
     document.getElementById("modMatrixPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  editor.querySelector(".sound-goto-vb").addEventListener("click", () => {
+    document.getElementById("vbPart").value = ch;
+    vbPart = ch;
+    if (state.parts[ch].drum) document.getElementById("vbSourceDrum").click();
+    syncKitSelectToPart();
+    renderDrumTable();
+    document.getElementById("voiceBrowserPanel").scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
   editor.querySelectorAll(".sound-param").forEach((input) => {
@@ -851,6 +875,207 @@ function initMixer() {
     grid.appendChild(buildPartCard(ch));
     renderPartCard(ch);
   }
+}
+
+/* ---------- UI: voice browser ---------- */
+
+let vbPart = 0;
+
+function applyVoiceToPart(ch, bankMSB, bankLSB, program) {
+  state.parts[ch].bankMSB = bankMSB;
+  state.parts[ch].bankLSB = bankLSB;
+  state.parts[ch].program = program;
+  applyBankAndProgram(ch);
+  renderPartCard(ch);
+}
+
+function renderNormalResults() {
+  const group = document.getElementById("vbGroup").value;
+  const search = document.getElementById("vbSearch").value.trim().toLowerCase();
+  const container = document.getElementById("vbNormalResults");
+  container.innerHTML = "";
+  let count = 0;
+  for (const [gi, program, bank, name, elements] of XG_NORMAL_VOICES) {
+    if (group !== "" && String(gi) !== group) continue;
+    if (search && !name.toLowerCase().includes(search)) continue;
+    const row = document.createElement("div");
+    row.className = "vb-row";
+    const category = bank === 0 ? "GM" : (XG_BANK_CATEGORIES[bank] || `Bank ${bank}`);
+    row.innerHTML = `
+      <span><span class="vb-name">${name}</span> <span class="vb-meta">— ${XG_VOICE_GROUPS[gi]}, PC${program}</span></span>
+      <span class="vb-meta">${category} (LSB ${bank}) · ${elements}-elem</span>`;
+    row.addEventListener("click", () => applyVoiceToPart(vbPart, 0, bank, program - 1));
+    container.appendChild(row);
+    count++;
+    if (count >= 300) break; // keeps the DOM light — narrow the search/group to see more
+  }
+  if (count === 0) container.innerHTML = '<div class="vb-empty">No matches.</div>';
+}
+
+function renderSfxResults() {
+  const search = document.getElementById("vbSfxSearch").value.trim().toLowerCase();
+  const container = document.getElementById("vbSfxResults");
+  container.innerHTML = "";
+  let count = 0;
+  for (const [program, name, elements] of XG_SFX_VOICES) {
+    if (search && !name.toLowerCase().includes(search)) continue;
+    const row = document.createElement("div");
+    row.className = "vb-row";
+    row.innerHTML = `<span class="vb-name">${name}</span><span class="vb-meta">PC${program} · ${elements}-elem</span>`;
+    row.addEventListener("click", () => applyVoiceToPart(vbPart, 64, 0, program - 1));
+    container.appendChild(row);
+    count++;
+  }
+  if (count === 0) container.innerHTML = '<div class="vb-empty">No matches.</div>';
+}
+
+function syncKitSelectToPart() {
+  const p = state.parts[vbPart];
+  const kitSelect = document.getElementById("vbKit");
+  const idx = XG_DRUM_KITS.findIndex((k) => k.bank === p.bankMSB && k.program === p.program + 1);
+  kitSelect.value = idx >= 0 ? idx : 0;
+}
+
+function applyDrumKitSelection(kitIndex) {
+  const kit = XG_DRUM_KITS[kitIndex];
+  if (!state.parts[vbPart].drum) setDrum(vbPart, true);
+  applyVoiceToPart(vbPart, kit.bank, 0, kit.program - 1);
+  renderDrumTable();
+}
+
+const VB_DRUM_FIELDS = [
+  ["pitch", "pitch", 64, "Pitch"],
+  ["level", "level", 100, "Level"],
+  ["pan", "pan", 64, "Pan"],
+  ["rev", "reverbSend", 40, "Rev"],
+  ["cho", "chorusSend", 0, "Cho"],
+  ["var", "variationSend", 0, "Var"],
+];
+
+function drumFieldLabel(shortKey, value) {
+  if (shortKey === "pitch") return bipolarLabel(value);
+  if (shortKey === "pan") return value === 0 ? "Rnd" : panLabel(value);
+  return String(value);
+}
+
+function buildDrumTable() {
+  const wrap = document.getElementById("vbDrumWrap");
+  const table = document.createElement("table");
+  table.className = "vb-drum-table";
+  table.innerHTML = `<thead><tr><th>Note</th>${VB_DRUM_FIELDS.map(([, , , label]) => `<th>${label}</th>`).join("")}</tr></thead>`;
+  const tbody = document.createElement("tbody");
+  XG_DRUM_NOTES.forEach((entry) => {
+    const tr = document.createElement("tr");
+    tr.dataset.note = entry.note;
+    const cells = VB_DRUM_FIELDS.map(([shortKey, , def]) =>
+      `<td><input type="range" class="vb-drum-${shortKey}" min="0" max="127" value="${def}"><span class="vb-drum-val" data-f="${shortKey}"></span></td>`
+    ).join("");
+    tr.innerHTML = `<td class="vb-drum-name"></td>${cells}`;
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+
+  tbody.querySelectorAll("tr").forEach((tr) => {
+    const note = Number(tr.dataset.note);
+    VB_DRUM_FIELDS.forEach(([shortKey, field, def]) => {
+      const slider = tr.querySelector(`.vb-drum-${shortKey}`);
+      const label = tr.querySelector(`[data-f="${shortKey}"]`);
+      slider.addEventListener("input", () => {
+        const v = Number(slider.value);
+        const notes = state.parts[vbPart].drumNotes;
+        if (!notes[note]) notes[note] = {};
+        notes[note][field] = v;
+        label.textContent = drumFieldLabel(shortKey, v);
+        sendDrumNote(note, field, v);
+      });
+      slider.addEventListener("dblclick", () => {
+        const notes = state.parts[vbPart].drumNotes;
+        if (notes[note]) delete notes[note][field];
+        slider.value = def;
+        label.textContent = drumFieldLabel(shortKey, def);
+        sendDrumNote(note, field, def);
+      });
+    });
+  });
+}
+
+function renderDrumTable() {
+  syncKitSelectToPart();
+  const kit = XG_DRUM_KITS[Number(document.getElementById("vbKit").value)];
+  const notes = state.parts[vbPart].drumNotes;
+  document.querySelectorAll(".vb-drum-table tbody tr").forEach((tr) => {
+    const note = Number(tr.dataset.note);
+    const entry = XG_DRUM_NOTES.find((n) => n.note === note);
+    const name = (entry.overrides && entry.overrides[kit.key]) || entry.standard;
+    const nameCell = tr.querySelector(".vb-drum-name");
+    nameCell.classList.toggle("vb-drum-empty", !name);
+    nameCell.innerHTML = name
+      ? `${name}${entry.alt ? `<span class="vb-drum-alt">alt ${entry.alt}</span>` : ""}`
+      : "— no sound —";
+
+    const saved = notes[note] || {};
+    VB_DRUM_FIELDS.forEach(([shortKey, field, def]) => {
+      const v = saved[field] !== undefined ? saved[field] : def;
+      tr.querySelector(`.vb-drum-${shortKey}`).value = v;
+      tr.querySelector(`[data-f="${shortKey}"]`).textContent = drumFieldLabel(shortKey, v);
+    });
+  });
+}
+
+function initVoiceBrowser() {
+  const partSelect = document.getElementById("vbPart");
+  for (let ch = 0; ch < NUM_PARTS; ch++) {
+    const opt = document.createElement("option");
+    opt.value = ch;
+    opt.textContent = `Part ${ch + 1}`;
+    partSelect.appendChild(opt);
+  }
+  partSelect.addEventListener("change", () => {
+    vbPart = Number(partSelect.value);
+    renderDrumTable();
+  });
+
+  const groupSelect = document.getElementById("vbGroup");
+  const allOpt = document.createElement("option");
+  allOpt.value = "";
+  allOpt.textContent = "All Groups";
+  groupSelect.appendChild(allOpt);
+  XG_VOICE_GROUPS.forEach((g, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = g;
+    groupSelect.appendChild(opt);
+  });
+  groupSelect.addEventListener("change", renderNormalResults);
+  document.getElementById("vbSearch").addEventListener("input", renderNormalResults);
+  document.getElementById("vbSfxSearch").addEventListener("input", renderSfxResults);
+
+  document.querySelectorAll('input[name="vbSource"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      const source = document.querySelector('input[name="vbSource"]:checked').value;
+      document.getElementById("vbNormalControls").style.display = source === "normal" ? "" : "none";
+      document.getElementById("vbNormalResults").style.display = source === "normal" ? "" : "none";
+      document.getElementById("vbSfxControls").style.display = source === "sfx" ? "" : "none";
+      document.getElementById("vbSfxResults").style.display = source === "sfx" ? "" : "none";
+      document.getElementById("vbDrumSection").style.display = source === "drum" ? "" : "none";
+      if (source === "drum") renderDrumTable();
+    });
+  });
+
+  const kitSelect = document.getElementById("vbKit");
+  XG_DRUM_KITS.forEach((k, i) => {
+    const opt = document.createElement("option");
+    opt.value = i;
+    opt.textContent = `${k.name} (Bank ${k.bank}, PC${k.program})`;
+    kitSelect.appendChild(opt);
+  });
+  kitSelect.addEventListener("change", () => applyDrumKitSelection(Number(kitSelect.value)));
+
+  buildDrumTable();
+  renderNormalResults();
+  renderSfxResults();
+  renderDrumTable();
 }
 
 /* ---------- UI: modulation matrix ---------- */
@@ -1143,6 +1368,7 @@ function applySnapshotToUi(snap) {
   for (let ch = 0; ch < NUM_PARTS; ch++) renderPartCard(ch);
   renderVariationPanel();
   renderModMatrix(modMatrixPart);
+  renderDrumTable();
 
   const reverbSelect = document.getElementById("reverbType");
   reverbSelect.value = snap.reverbIndex;
@@ -1167,7 +1393,7 @@ async function sendSnapshotToHardware(snap) {
 
   for (let ch = 0; ch < NUM_PARTS; ch++) {
     const p = state.parts[ch];
-    sendPartMode(ch, p.drum ? 1 : 0);
+    sendPartMode(ch, p.drum ? 2 : 0);
     await delay(10);
     applyBankAndProgram(ch);
     sendCC(ch, 7, p.muted ? 0 : p.volume);
@@ -1190,6 +1416,13 @@ async function sendSnapshotToHardware(snap) {
       }
       for (const target of MOD_TARGETS) {
         sendModParam(ch, src.key, target.key, p.mod[src.key][target.key]);
+        await delay(8);
+      }
+    }
+
+    for (const [note, fields] of Object.entries(p.drumNotes)) {
+      for (const [field, value] of Object.entries(fields)) {
+        sendDrumNoteParam(Number(note), DRUM_NOTE_ADDR[field], value);
         await delay(8);
       }
     }
@@ -1451,6 +1684,7 @@ document.getElementById("btnClearLog").addEventListener("click", () => {
 initGlobalPanel();
 initVariationPanel();
 initMixer();
+initVoiceBrowser();
 initModMatrix();
 initKeyboard();
 initSnapshotPanel();
