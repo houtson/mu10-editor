@@ -125,3 +125,191 @@ const CHORUS_TYPE_FAMILY = {
   "Flanger 1": "flanger", "Flanger 2": "flanger",
   "Symphonic": "symphonic",
 };
+
+// Variation parameter families not shared with Reverb/Chorus. Unlike those
+// two, Variation's PARAMETER 1-10 are each 2 bytes (MSB/LSB) at Table 1-3 —
+// see sendVariationParam() in app.js — though every family defined here only
+// uses the 0-127 (or narrower) range, so the extra byte is just always 0.
+// The 2-byte range only matters for the true delay-time families (Delay
+// L,C,R / Delay L,R / Echo / Cross Delay), deferred to a follow-up.
+const VARIATION_ONLY_FAMILIES = {
+  // EARLY REF 1, 2
+  earlyRef: [
+    { num: 1, label: "Type", encoding: "enum", options: [{ label: "S-H" }, { label: "L-H" }, { label: "Rdm" }, { label: "Rvs" }, { label: "Plt" }, { label: "Spr" }] },
+    { num: 2, label: "Room Size", encoding: "lookup", table: "roomSize" },
+    { num: 3, label: "Diffusion", encoding: "raw", min: 0, max: 10 },
+    { num: 4, label: "Initial Delay", encoding: "lookup", table: "delayTime", min: 0, max: 63 },
+    { num: 5, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 6, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq", min: 0, max: 52 },
+    { num: 7, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 11, label: "Liveness", encoding: "raw", min: 0, max: 10 },
+    { num: 12, label: "Density", encoding: "raw", min: 0, max: 3 },
+    { num: 13, label: "High Damp", encoding: "raw", min: 1, max: 10, scale: 0.1 },
+  ],
+  // GATE REVERB, REVERSE GATE
+  gateReverb: [
+    { num: 1, label: "Type", encoding: "enum", options: [{ label: "Type A" }, { label: "Type B" }] },
+    { num: 2, label: "Room Size", encoding: "lookup", table: "roomSize" },
+    { num: 3, label: "Diffusion", encoding: "raw", min: 0, max: 10 },
+    { num: 4, label: "Initial Delay", encoding: "lookup", table: "delayTime", min: 0, max: 63 },
+    { num: 5, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 6, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq", min: 0, max: 52 },
+    { num: 7, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 11, label: "Liveness", encoding: "raw", min: 0, max: 10 },
+    { num: 12, label: "Density", encoding: "raw", min: 0, max: 3 },
+    { num: 13, label: "High Damp", encoding: "raw", min: 1, max: 10, scale: 0.1 },
+  ],
+  // KARAOKE 1, 2, 3
+  karaoke: [
+    { num: 1, label: "Delay Time", encoding: "lookup", table: "karaokeDelay" },
+    { num: 2, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 3, label: "HPF Cutoff", encoding: "lookup", table: "eqFreq", min: 0, max: 52 },
+    { num: 4, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+  ],
+  // ROTARY SPEAKER — AC1 controls rotation speed (LFO Frequency), per the
+  // manual's own description of this type, not Dry/Wet like most others.
+  rotary: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq", ac1: true },
+    { num: 2, label: "LFO Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127 },
+  ],
+  tremolo: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq", ac1: true },
+    { num: 2, label: "AM Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "PM Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 14, label: "LFO Phase Difference", encoding: "bipolar", min: 4, max: 124, scale: 3, unit: "deg" },
+    { num: 15, label: "Input Mode", encoding: "enum", options: [{ label: "Mono" }, { label: "Stereo" }] },
+  ],
+  autoPan: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq", ac1: true },
+    { num: 2, label: "L/R Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "F/R Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 4, label: "Pan Direction", encoding: "enum", options: [{ label: "L<->R" }, { label: "L->R" }, { label: "L<-R" }, { label: "L turn" }, { label: "R turn" }, { label: "L/R" }] },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+  ],
+  // PHASER 1, 2 — LFO Phase Difference (13) only has an effect on Phaser 2,
+  // but the address is shared, so it's shown for both.
+  phaser: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq" },
+    { num: 2, label: "LFO Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "Phase Shift Offset", encoding: "raw", min: 0, max: 127 },
+    { num: 4, label: "Feedback Level", encoding: "bipolar", min: 1, max: 127 },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+    { num: 11, label: "Stage", encoding: "raw", min: 3, max: 10 },
+    { num: 12, label: "Diffusion (Mono/Stereo)", encoding: "enum", options: [{ label: "Mono" }, { label: "Stereo" }] },
+    { num: 13, label: "LFO Phase Difference (Phaser 2 only)", encoding: "bipolar", min: 4, max: 124, scale: 3, unit: "deg" },
+  ],
+  // DISTORTION, OVERDRIVE
+  distortion: [
+    { num: 1, label: "Drive", encoding: "raw", min: 0, max: 127, ac1: true },
+    { num: 2, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 3, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 4, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
+    { num: 5, label: "Output Level", encoding: "raw", min: 0, max: 127 },
+    { num: 7, label: "EQ Mid Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 54 },
+    { num: 8, label: "EQ Mid Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 9, label: "EQ Mid Width", encoding: "raw", min: 10, max: 120, scale: 0.1 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127 },
+    { num: 11, label: "Edge (mild to sharp)", encoding: "raw", min: 0, max: 127 },
+  ],
+  ampSim: [
+    { num: 1, label: "Drive", encoding: "raw", min: 0, max: 127, ac1: true },
+    { num: 2, label: "Amp Type", encoding: "enum", options: [{ label: "Off" }, { label: "Stack" }, { label: "Combo" }, { label: "Tube" }] },
+    { num: 3, label: "LPF Cutoff", encoding: "lookup", table: "eqFreq", min: 34, max: 60 },
+    { num: 4, label: "Output Level", encoding: "raw", min: 0, max: 127 },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127 },
+    { num: 11, label: "Edge (mild to sharp)", encoding: "raw", min: 0, max: 127 },
+  ],
+  pitchChange: [
+    { num: 1, label: "Pitch", encoding: "bipolar", min: 40, max: 88, unit: " st" },
+    { num: 2, label: "Initial Delay", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "Fine", encoding: "bipolar", min: 14, max: 114, unit: " cents" },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127, ac1: true },
+  ],
+  eq3: [
+    { num: 1, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 2, label: "EQ Mid Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 54 },
+    { num: 3, label: "EQ Mid Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 4, label: "EQ Mid Width", encoding: "raw", min: 10, max: 120, scale: 0.1 },
+    { num: 5, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+  ],
+  eq2: [
+    { num: 1, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 2, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 3, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 4, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+  ],
+  autoWah: [
+    { num: 1, label: "LFO Frequency", encoding: "lookup", table: "lfoFreq" },
+    { num: 2, label: "LFO Depth", encoding: "raw", min: 0, max: 127 },
+    { num: 3, label: "Cutoff Frequency Offset", encoding: "raw", min: 0, max: 127, ac1: true },
+    { num: 4, label: "Resonance", encoding: "raw", min: 10, max: 120, scale: 0.1 },
+    { num: 6, label: "EQ Low Frequency", encoding: "lookup", table: "eqFreq", min: 8, max: 40 },
+    { num: 7, label: "EQ Low Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 8, label: "EQ High Frequency", encoding: "lookup", table: "eqFreq", min: 28, max: 58 },
+    { num: 9, label: "EQ High Gain", encoding: "bipolar", min: 52, max: 76, unit: "dB" },
+    { num: 10, label: "Dry/Wet", encoding: "raw", min: 1, max: 127 },
+  ],
+};
+
+// Combines the families unique to Variation with the ones it shares with
+// Reverb (Hall/Room/Stage/Plate) and Chorus (Chorus/Celeste, Flanger,
+// Symphonic) into one lookup keyed by family name.
+const VARIATION_PARAM_FAMILIES = {
+  ...VARIATION_ONLY_FAMILIES,
+  reverbBasic: REVERB_PARAM_FAMILIES.basic,
+  chorus: CHORUS_PARAM_FAMILIES.chorus,
+  flanger: CHORUS_PARAM_FAMILIES.flanger,
+  symphonic: CHORUS_PARAM_FAMILIES.symphonic,
+};
+
+// Maps each VARIATION_TYPES entry name (app.js) to its VARIATION_PARAM_FAMILIES
+// key. Delay L,C,R / Delay L,R / Echo / Cross Delay are deferred (true 2-byte
+// delay-time values, not yet modeled); No Effect / Thru have no parameters.
+const VARIATION_TYPE_FAMILY = {
+  "Hall 1": "reverbBasic", "Hall 2": "reverbBasic",
+  "Room 1": "reverbBasic", "Room 2": "reverbBasic", "Room 3": "reverbBasic",
+  "Stage 1": "reverbBasic", "Stage 2": "reverbBasic",
+  "Plate": "reverbBasic",
+  "Early Ref 1": "earlyRef", "Early Ref 2": "earlyRef",
+  "Gate Reverb": "gateReverb", "Reverse Gate": "gateReverb",
+  "Karaoke 1": "karaoke", "Karaoke 2": "karaoke", "Karaoke 3": "karaoke",
+  "Chorus 1": "chorus", "Chorus 2": "chorus", "Chorus 3": "chorus", "Chorus 4": "chorus",
+  "Celeste 1": "chorus", "Celeste 2": "chorus", "Celeste 3": "chorus", "Celeste 4": "chorus",
+  "Flanger 1": "flanger", "Flanger 2": "flanger", "Flanger 3": "flanger",
+  "Symphonic": "symphonic",
+  "Rotary Speaker": "rotary",
+  "Tremolo": "tremolo",
+  "Auto Pan": "autoPan",
+  "Phaser 1": "phaser", "Phaser 2": "phaser",
+  "Distortion": "distortion", "Over Drive": "distortion",
+  "Amp Simulator": "ampSim",
+  "3-Band EQ (Mono)": "eq3",
+  "2-Band EQ (Stereo)": "eq2",
+  "Auto Wah (LFO)": "autoWah",
+  "Pitch Change": "pitchChange",
+};

@@ -34,12 +34,17 @@ require SysEx.
   (in dB), Feedback Level, Input Mode (mono/stereo), Flanger's LFO Phase
   Difference (in degrees), etc. — converted from raw bytes to real units via
   the manual's Effect Data Assign lookup tables, instead of unlabeled
-  "Parameter 1..16" sliders. Variation gets the same treatment in a follow-up.
+  "Parameter 1..16" sliders.
 - **Variation effect**: the third XG effect block, with the full named type list
   (reverbs, delays, chorus/celeste/flanger variants, rotary speaker, distortion,
   amp sim, EQ, auto-wah, pitch change, etc. — default is Delay L, C, R). Route it
   as an **Insertion** effect on one specific part, or as a **System** send like
   reverb/chorus, with its own return level, pan, and send-to-reverb/send-to-chorus.
+  Selecting most types reveals the same kind of **real parameters** as Reverb/
+  Chorus — Reverb Time, Room Size, LFO Frequency/Depth, Drive, Amp Type, Pitch/
+  Fine (in semitones/cents), 2- and 3-band EQ, etc. The four true delay-type
+  Variations (Delay L,C,R / Delay L,R / Echo / Cross Delay) don't have their
+  parameters exposed yet — see the accuracy notes below.
 - **16-part mixer**: one card per MIDI channel with Bank Select MSB/LSB, program
   (shows GM instrument names at Bank 0/0, drum kit names at Bank 126/127, or a raw
   program number otherwise), volume, pan, reverb/chorus/variation send, per-part
@@ -124,9 +129,13 @@ Variation Effect Type List. Two things worth knowing:
   0x00 like every other source) — the prose description of the units also
   didn't extract cleanly, but the default byte itself is unambiguous.
 
-The per-type effect *parameters* (the 16 generic PARAMETER slots in Table 1-3,
-whose meaning depends on the selected type) aren't exposed yet — only type,
-routing, return, pan, and reverb/chorus sends.
+Variation's PARAMETER 1-10 (Table 1-3) are each 2 bytes (MSB/LSB) rather than
+Reverb/Chorus's 1 byte, since they need to reach a 14-bit range for the true
+delay-time types. Every family currently wired up only uses the plain 0-127
+range though, so this app always sends MSB `0` and the value as the LSB — the
+four delay-type Variations (Delay L,C,R / Delay L,R / Echo / Cross Delay),
+which actually need the full 14-bit range, are deferred until that packing is
+confirmed against the manual.
 
 ### Voice/drum data (`voices.js`)
 
@@ -161,14 +170,21 @@ times, EQ frequency, room dimensions) were extracted the same coordinate-based
 way as the voice list and verified against their documented ranges (e.g. Reverb
 Time's table has exactly 70 entries, 0–69, matching the manual's own stated
 range for that parameter) — every table's data byte range is contiguous with
-no gaps. Reverb (Hall/Room/Stage/Plate; White Room/Tunnel/Basement) and Chorus
-(Chorus/Celeste; Flanger; Symphonic) each have their parameter families wired
-up now; Variation uses the same lookup tables but isn't wired to its own
-families yet. Some Chorus/Flanger parameters restrict a shared lookup table to
-a documented sub-range rather than its full extent (e.g. HPF/LPF Cutoff and
-Flanger's Delay Offset), and EQ Gain / Flanger's LFO Phase Difference reuse
-the app's bipolar (centered-at-64) convention scaled into dB/degrees rather
-than a plain offset. Parameters the manual marks "controllable by AC1" show
-an (AC1) badge only — effects are global/system-wide while the Modulation
-Matrix's AC1/AC2 are per-part, and it isn't confirmed yet whether they're the
-same controller, so nothing is wired to that badge.
+no gaps. Reverb (Hall/Room/Stage/Plate; White Room/Tunnel/Basement), Chorus
+(Chorus/Celeste; Flanger; Symphonic), and Variation (13 of its own families —
+Early Ref, Gate/Reverse Gate, Karaoke, Rotary Speaker, Tremolo, Auto Pan,
+Phaser, Distortion/Overdrive, Amp Simulator, Pitch Change, 3-Band EQ, 2-Band
+EQ, Auto Wah — plus its shared Hall/Room/Stage/Plate reverb family and
+Chorus/Flanger/Symphonic families) all have their parameter families wired up
+now. Some Chorus/Flanger/Variation parameters restrict a shared lookup table
+to a documented sub-range rather than its full extent (e.g. HPF/LPF Cutoff and
+Flanger's Delay Offset), and EQ Gain / Flanger's & Tremolo's & Phaser 2's LFO
+Phase Difference reuse the app's bipolar (centered-at-64) convention scaled
+into dB/degrees rather than a plain offset. A few Variation-only parameters
+(High Damp, EQ Mid Width, Auto Wah's Resonance) use a `scale` on a plain raw
+byte instead (e.g. byte 65 of a 10-120 range displays as "6.5"), rather than
+either the bipolar or lookup-table treatment. Parameters the manual marks
+"controllable by AC1" show an (AC1) badge only — effects are global/system-
+wide while the Modulation Matrix's AC1/AC2 are per-part, and it isn't
+confirmed yet whether they're the same controller, so nothing is wired to
+that badge.

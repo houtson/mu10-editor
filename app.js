@@ -200,6 +200,7 @@ const state = {
   // Sparse: only touched reverb parameters get an entry — see renderReverbParams().
   reverbParams: {},
   chorusParams: {},
+  variationParams: {},
   variation: {
     typeIndex: VARIATION_DEFAULT_INDEX, // default: Delay L, C, R
     connection: 1,                      // 0 = insertion, 1 = system
@@ -355,6 +356,23 @@ function sendVariationToChorus(value) {
   xgSysEx([0x02, 0x01, 0x59], [value]);
 }
 
+// Variation parameters (Table 1-3): PARAMETER 1-10 are each 2 bytes (MSB/LSB)
+// at 02 01 42, 44, 46 ... 54 — the address below is the MSB byte, with both
+// bytes sent in one message (same pattern as sendVariationType's msb/lsb
+// pair). Every family in effects-data.js only uses the plain 0-127 range, so
+// MSB is always 0 and LSB carries the value. PARAMETER 11-16 continue as
+// 1 byte each at 02 01 70-75.
+function variationParamAddr(n) {
+  return n <= 10 ? 0x42 + (n - 1) * 2 : 0x70 + (n - 11);
+}
+function sendVariationParam(n, value) {
+  if (n <= 10) {
+    xgSysEx([0x02, 0x01, variationParamAddr(n)], [0, value & 0x7f]);
+  } else {
+    xgSysEx([0x02, 0x01, variationParamAddr(n)], [value & 0x7f]);
+  }
+}
+
 function panic() {
   for (let ch = 0; ch < NUM_PARTS; ch++) {
     sendCC(ch, 64, 0);
@@ -446,6 +464,10 @@ function effectParamLabel(param, value) {
   if (param.encoding === "lookup") return EFFECT_LOOKUP_TABLES[param.table][value][1];
   if (param.encoding === "bipolar") return effectBipolarLabel(param, value);
   if (param.encoding === "enum") return param.options[value].label;
+  if (param.scale) {
+    const scaled = Math.round(value * param.scale * 100) / 100;
+    return `${scaled}${param.unit || ""}`;
+  }
   return `${value}${param.unit || ""}`;
 }
 function effectParamDefaultValue(param) {
@@ -515,6 +537,11 @@ function renderChorusParams() {
     "chorusParamsWrap", "chorusParams", state.chorusParams, sendChorusParam);
 }
 
+function renderVariationParams() {
+  renderEffectParams("varType", VARIATION_TYPES, VARIATION_TYPE_FAMILY, VARIATION_PARAM_FAMILIES,
+    "variationParamsWrap", "variationParams", state.variationParams, sendVariationParam);
+}
+
 function initGlobalPanel() {
   const reverbSelect = document.getElementById("reverbType");
   populateSelect(reverbSelect, REVERB_TYPES, (_, i) => i, ([name]) => name);
@@ -571,7 +598,10 @@ function initVariationPanel() {
     state.variation.typeIndex = Number(typeSelect.value);
     const [, msb, lsb] = VARIATION_TYPES[state.variation.typeIndex];
     sendVariationType(msb, lsb);
+    state.variationParams = {};
+    renderVariationParams();
   });
+  renderVariationParams();
 
   const connInsertion = document.getElementById("varConnInsertion");
   const connSystem = document.getElementById("varConnSystem");
@@ -621,6 +651,7 @@ function renderVariationPanel() {
   document.getElementById("varToReverbVal").textContent = v.sendToReverb;
   document.getElementById("varToChorus").value = v.sendToChorus;
   document.getElementById("varToChorusVal").textContent = v.sendToChorus;
+  renderVariationParams();
 }
 
 async function sendVariationFullState() {
@@ -1464,6 +1495,7 @@ function captureSnapshot(name) {
     variation: JSON.parse(JSON.stringify(state.variation)),
     reverbParams: JSON.parse(JSON.stringify(state.reverbParams)),
     chorusParams: JSON.parse(JSON.stringify(state.chorusParams)),
+    variationParams: JSON.parse(JSON.stringify(state.variationParams)),
     reverbIndex: Number(document.getElementById("reverbType").value),
     chorusIndex: Number(document.getElementById("chorusType").value),
     masterVolume: Number(document.getElementById("masterVolume").value),
@@ -1490,6 +1522,7 @@ function setSnapshotStatus(text) {
 function applySnapshotToUi(snap) {
   state.parts = JSON.parse(JSON.stringify(snap.parts));
   state.variation = JSON.parse(JSON.stringify(snap.variation));
+  state.variationParams = JSON.parse(JSON.stringify(snap.variationParams || {}));
   for (let ch = 0; ch < NUM_PARTS; ch++) renderPartCard(ch);
   renderVariationPanel();
   renderModMatrix(modMatrixPart);
@@ -1527,6 +1560,10 @@ async function sendSnapshotToHardware(snap) {
   }
   await sendVariationFullState();
   await delay(15);
+  for (const [num, value] of Object.entries(snap.variationParams || {})) {
+    sendVariationParam(Number(num), value);
+    await delay(10);
+  }
 
   for (let ch = 0; ch < NUM_PARTS; ch++) {
     const p = state.parts[ch];
