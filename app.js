@@ -481,9 +481,10 @@ function buildEffectParamField(param, store, onChange) {
   const [min, max] = effectParamRange(param);
   const field = document.createElement("label");
   field.className = "slider-field effect-param-field";
+  // Enum params skip the value span — the <select> itself already shows the
+  // chosen option's text, so a second label would just repeat it.
   field.innerHTML = `${param.label}${param.ac1 ? ' <span class="hint">(AC1)</span>' : ""}
-    ${isEnum ? "<select></select>" : `<input type="range" min="${min}" max="${max}">`}
-    <span class="value effect-param-val"></span>`;
+    ${isEnum ? "<select></select>" : `<input type="range" min="${min}" max="${max}"><span class="value effect-param-val"></span>`}`;
   const input = field.querySelector(isEnum ? "select" : "input");
   const label = field.querySelector(".effect-param-val");
   if (isEnum) {
@@ -496,11 +497,11 @@ function buildEffectParamField(param, store, onChange) {
   }
   const initial = store[param.num] !== undefined ? store[param.num] : effectParamDefaultValue(param);
   input.value = initial;
-  label.textContent = effectParamLabel(param, initial);
+  if (label) label.textContent = effectParamLabel(param, initial);
   input.addEventListener(isEnum ? "change" : "input", () => {
     const v = Number(input.value);
     store[param.num] = v;
-    label.textContent = effectParamLabel(param, v);
+    if (label) label.textContent = effectParamLabel(param, v);
     onChange(v);
   });
   return field;
