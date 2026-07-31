@@ -29,9 +29,9 @@ log for everything since.
 
 Development has been plan-then-implement, driven by two passes through the
 **MU10 owner's manual's MIDI Data Format chapter** (initially an 18-page
-excerpt, later the full 64-page manual). The user will be adding the full
-manual PDF to this repo — treat it as the primary source of truth for
-anything SysEx-related; re-verify against it before trusting your own
+excerpt, later the full 64-page manual). The full manual is now in this repo
+as `Yamaha MU10E.pdf` (64 pages) — treat it as the primary source of truth
+for anything SysEx-related; re-verify against it before trusting your own
 recollection or inference for new features.
 
 **PDF extraction methodology** (useful if you need to pull more tables out of
@@ -50,6 +50,9 @@ and rotated headers. What worked:
   layouts (two effect types side by side) — `pdftotext -layout` actually
   works fine for these specific pages since they're prose-table hybrids, not
   the rigid multi-column voice/drum tables that need the bbox approach.
+- The file name has a space in it — quote it: `pdftotext -layout "Yamaha
+  MU10E.pdf" out.txt`, `pdftotext -bbox -f 43 -l 44 "Yamaha MU10E.pdf" -`,
+  etc.
 
 ## Feature status
 
